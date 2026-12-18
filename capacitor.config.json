@@ -1,0 +1,7 @@
+{
+  "appId": "id.belajar.tulisrapi",
+  "appName": "Tulis Rapi",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
