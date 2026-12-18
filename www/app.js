@@ -8,7 +8,7 @@
     bPen: $('bPen'), bEr: $('bEr'), bUndo: $('bUndo'), bRedo: $('bRedo'),
     bClear: $('bClear'), bGhost: $('bGhost'), bLines: $('bLines'),
     bFocus: $('bFocus'), exit: $('exit'),
-    mode: $('mode'), input: $('input'), hints: $('hints'), alpha: $('alpha'),
+    mode: $('mode'), fontStyle: $('fontStyle'), input: $('input'), hints: $('hints'), alpha: $('alpha'),
     file: $('file'), status: $('status'), prog: $('prog'), progBar: $('progBar'),
     books: $('books'),
     wrap: $('wrap'), cg: $('cg'), ch: $('ch'), ci: $('ci'),
@@ -52,6 +52,7 @@
   const PREFS_KEY = 'tulisrapi_prefs_v1';
   const defaultPrefs = {
     mode: 'huruf',
+    fontStyle: 'tegak',
     input: 'all',
     hints: true,
     alpha: 30,
@@ -196,6 +197,26 @@
     return info.list[info.idx] || '';
   }
 
+  function activeFont(weight, size) {
+    if (prefs.fontStyle === 'formal') {
+      return `${Math.round(size * 1.15)}px 'CursiveFormal', cursive`;
+    }
+    if (prefs.fontStyle === 'semi') {
+      return `${Math.round(size * 1.05)}px 'SemiCursive', cursive`;
+    }
+    return `${weight} ${size}px system-ui, -apple-system, sans-serif`;
+  }
+
+  function ensureSelectedFontLoaded() {
+    const map = { formal: 'CursiveFormal', semi: 'SemiCursive' };
+    const fam = map[prefs.fontStyle];
+    if (fam && document.fonts && document.fonts.load) {
+      document.fonts.load(`48px '${fam}'`).then(renderAll).catch(renderAll);
+    } else {
+      renderAll();
+    }
+  }
+
   function resizeCanvases() {
     const rect = el.wrap.getBoundingClientRect();
     cw = Math.max(1, Math.round(rect.width));
@@ -238,24 +259,24 @@
     const maxW = Math.max(80, cw - padX * 2);
 
     if (prefs.mode === 'huruf') {
-      const fs = Math.min(cw * 0.58, ch * 0.62);
+      const fs = Math.min(cw * 0.54, ch * 0.58);
       return { fontSize: fs, lines: [text], lineHeight: fs * 1.15, startY: ch * 0.52 };
     }
     if (prefs.mode === 'kata') {
-      let fs = Math.min(ch * 0.34, cw * 0.18, 150);
-      ctxG.font = `500 ${fs}px system-ui, -apple-system, sans-serif`;
+      let fs = Math.min(ch * 0.32, cw * 0.17, 140);
+      ctxG.font = activeFont(500, fs);
       while (fs > 28 && ctxG.measureText(text).width > maxW) {
         fs -= 4;
-        ctxG.font = `500 ${fs}px system-ui, -apple-system, sans-serif`;
+        ctxG.font = activeFont(500, fs);
       }
-      return { fontSize: fs, lines: [text], lineHeight: fs * 1.25, startY: ch * 0.52 };
+      return { fontSize: fs, lines: [text], lineHeight: fs * 1.35, startY: ch * 0.52 };
     }
     let fs = Math.min(54, Math.max(24, Math.round(ch * 0.1)));
-    ctxG.font = `400 ${fs}px system-ui, -apple-system, sans-serif`;
+    ctxG.font = activeFont(400, fs);
     let lines = wrapLines(ctxG, text, maxW);
     while (fs > 20 && lines.length * fs * 1.65 > ch - padY * 2) {
       fs -= 2;
-      ctxG.font = `400 ${fs}px system-ui, -apple-system, sans-serif`;
+      ctxG.font = activeFont(400, fs);
       lines = wrapLines(ctxG, text, maxW);
     }
     const lineHeight = fs * 1.65;
@@ -265,47 +286,64 @@
 
   function drawGuide() {
     ctxG.clearRect(0, 0, cw, ch);
-    ctxG.fillStyle = '#fff';
+    ctxG.fillStyle = '#fffdf8'; // nuansa kertas buku tulis hangat
     ctxG.fillRect(0, 0, cw, ch);
 
     const text = currentText();
     const layout = getTextLayout(text || 'A');
 
     if (prefs.showLines) {
-      const mLeft = 18;
-      const mRight = cw - 18;
-      const drawRowLines = (midY, fs) => {
-        const baseline = midY + fs * 0.32;
-        const xHeight = baseline - fs * 0.52;
-        const ascender = baseline - fs * 0.78;
-        const descender = baseline + fs * 0.24;
+      const marginX = Math.max(36, Math.min(64, cw * 0.08));
+      const mLeft = 0;
+      const mRight = cw;
+      const step = Math.max(38, layout.lineHeight);
+      const firstBase = layout.startY + layout.fontSize * 0.32;
 
-        ctxG.save();
-        ctxG.lineWidth = 1;
-        ctxG.strokeStyle = '#e8dfd0';
-        ctxG.beginPath();
-        ctxG.moveTo(mLeft, ascender); ctxG.lineTo(mRight, ascender);
-        ctxG.moveTo(mLeft, descender); ctxG.lineTo(mRight, descender);
-        ctxG.stroke();
-        ctxG.strokeStyle = '#9ec5fe';
-        ctxG.setLineDash([6, 6]);
-        ctxG.beginPath();
-        ctxG.moveTo(mLeft, xHeight); ctxG.lineTo(mRight, xHeight);
-        ctxG.stroke();
-        ctxG.setLineDash([]);
-        ctxG.strokeStyle = '#e5989b';
-        ctxG.lineWidth = 1.4;
-        ctxG.beginPath();
-        ctxG.moveTo(mLeft, baseline); ctxG.lineTo(mRight, baseline);
-        ctxG.stroke();
-        ctxG.restore();
-      };
+      let y = firstBase;
+      while (y - step > 10) y -= step;
 
-      if (text) {
-        layout.lines.forEach((_, i) => drawRowLines(layout.startY + i * layout.lineHeight, layout.fontSize));
-      } else {
-        drawRowLines(ch * 0.5, Math.min(80, ch * 0.16));
+      ctxG.save();
+      for (; y < ch - 6; y += step) {
+        const isActiveRow = layout.lines.some((_, i) =>
+          Math.abs(y - (layout.startY + i * layout.lineHeight + layout.fontSize * 0.32)) < 2
+        );
+
+        if (isActiveRow) {
+          const xHeight = y - layout.fontSize * 0.52;
+          const ascender = y - layout.fontSize * 0.78;
+          const descender = y + layout.fontSize * 0.24;
+
+          ctxG.lineWidth = 1;
+          ctxG.strokeStyle = '#efe6d8';
+          ctxG.beginPath();
+          ctxG.moveTo(mLeft, ascender); ctxG.lineTo(mRight, ascender);
+          ctxG.moveTo(mLeft, descender); ctxG.lineTo(mRight, descender);
+          ctxG.stroke();
+
+          ctxG.strokeStyle = '#9ec5fe';
+          ctxG.setLineDash([6, 6]);
+          ctxG.beginPath();
+          ctxG.moveTo(mLeft, xHeight); ctxG.lineTo(mRight, xHeight);
+          ctxG.stroke();
+          ctxG.setLineDash([]);
+        }
+
+        ctxG.strokeStyle = isActiveRow ? '#d98a8e' : '#d5e3f5';
+        ctxG.lineWidth = isActiveRow ? 1.5 : 1;
+        ctxG.beginPath();
+        ctxG.moveTo(mLeft, y);
+        ctxG.lineTo(mRight, y);
+        ctxG.stroke();
       }
+
+      // Garis margin vertikal kiri seperti buku tulis asli
+      ctxG.strokeStyle = 'rgba(229, 130, 135, 0.55)';
+      ctxG.lineWidth = 1.4;
+      ctxG.beginPath();
+      ctxG.moveTo(marginX, 0);
+      ctxG.lineTo(marginX, ch);
+      ctxG.stroke();
+      ctxG.restore();
     }
 
     if (prefs.showGhost && text) {
@@ -314,7 +352,7 @@
       ctxG.fillStyle = '#334155';
       ctxG.textAlign = 'center';
       ctxG.textBaseline = 'middle';
-      ctxG.font = `${prefs.mode === 'kalimat' ? 400 : 500} ${layout.fontSize}px system-ui, -apple-system, sans-serif`;
+      ctxG.font = activeFont(prefs.mode === 'kalimat' ? 400 : 500, layout.fontSize);
       layout.lines.forEach((line, i) => {
         ctxG.fillText(line, cw / 2, layout.startY + i * layout.lineHeight);
       });
@@ -338,7 +376,8 @@
 
     const layout = getTextLayout(text);
 
-    if (prefs.mode === 'huruf' && STROKE_HINTS[text]) {
+    // Petunjuk urutan goresan panah khusus huruf cetak (tegak)
+    if (prefs.mode === 'huruf' && prefs.fontStyle === 'tegak' && STROKE_HINTS[text]) {
       const box = layout.fontSize * 0.92;
       const x0 = cw / 2 - box / 2;
       const y0 = layout.startY - box / 2;
@@ -390,7 +429,7 @@
     }
 
     ctxH.save();
-    ctxH.font = `${prefs.mode === 'kalimat' ? 400 : 500} ${layout.fontSize}px system-ui, -apple-system, sans-serif`;
+    ctxH.font = activeFont(prefs.mode === 'kalimat' ? 400 : 500, layout.fontSize);
     const firstLine = layout.lines[0] || '';
     const lineW = ctxH.measureText(firstLine).width;
     const sx = Math.max(20, cw / 2 - lineW / 2 - 14);
@@ -920,6 +959,13 @@
       renderBooks();
       renderAll();
     });
+    if (el.fontStyle) {
+      el.fontStyle.addEventListener('change', () => {
+        prefs.fontStyle = el.fontStyle.value;
+        savePrefs();
+        ensureSelectedFontLoaded();
+      });
+    }
     el.input.addEventListener('change', () => {
       prefs.input = el.input.value;
       savePrefs();
@@ -950,6 +996,7 @@
 
   async function init() {
     el.mode.value = prefs.mode;
+    if (el.fontStyle) el.fontStyle.value = prefs.fontStyle;
     el.input.value = prefs.input;
     el.hints.checked = Boolean(prefs.hints);
     el.alpha.value = String(prefs.alpha);
@@ -977,6 +1024,7 @@
     renderBooks();
     resizeCanvases();
     updateInfo();
+    ensureSelectedFontLoaded();
   }
 
   init();
