@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:">
+<title>Tulis Rapi</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="app">
+<header id="bar">
+  <button id="bPanel" title="Panel">☰</button>
+  <div id="tools">
+    <input type="color" id="color" value="#1a3d8f" title="Warna tinta">
+    <input type="range" id="width" min="1" max="16" value="5" title="Ketebalan">
+    <button id="bPen" class="on" title="Pena">✏</button><button id="bEr" title="Penghapus">🧽</button>
+    <button id="bUndo" title="Undo">↶</button><button id="bRedo" title="Redo">↷</button>
+    <button id="bClear" title="Bersihkan">🗑</button>
+    <button id="bGhost" title="Sembunyikan/tampilkan contoh">👁</button>
+    <button id="bLines" title="Garis bantu">≡</button>
+    <button id="bFocus" title="Mode fokus">⛶</button>
+  </div>
+</header>
+<main>
+  <aside id="panel">
+    <h3>Latihan</h3>
+    <label>Mode<select id="mode"><option value="huruf">Huruf &amp; angka</option><option value="kata">Kata</option><option value="kalimat">Kalimat (dari buku)</option></select></label>
+    <label>Input<select id="input"><option value="all">Semua sentuhan (jari &amp; stylus)</option><option value="pen">Prioritas stylus (palm rejection)</option></select></label>
+    <label class="row"><input type="checkbox" id="hints"> Petunjuk urutan goresan</label>
+    <label>Kepekatan contoh<input type="range" id="alpha" min="10" max="60"></label>
+    <h3>Buku</h3>
+    <label class="btn">📂 Impor .txt / .pdf / .epub<input type="file" id="file" accept=".txt,.pdf,.epub,text/plain,application/pdf,application/epub+zip" hidden></label>
+    <div id="status"></div>
+    <div id="prog"><div id="progBar"></div></div>
+    <ul id="books"></ul>
+  </aside>
+  <section id="stage">
+    <div id="wrap"><canvas id="cg"></canvas><canvas id="ch"></canvas><canvas id="ci"></canvas></div>
+    <nav id="nav"><button id="bPrev">◀</button><span id="info"></span><button id="bDone">✓ Selesai</button><button id="bNext">▶</button></nav>
+  </section>
+</main>
+<button id="exit">✕</button>
+</div><script src="app.js"></script></body></html>
