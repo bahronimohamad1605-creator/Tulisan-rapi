@@ -22,6 +22,12 @@ jobs:
 
       - name: Install dependencies & copy vendor
         run: npm install
+     
+      - name: Unduh font cursive offline
+        run: |
+          mkdir -p www/fonts
+          curl -fL "https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf" -o www/fonts/cursive-formal.ttf
+          curl -fL "https://github.com/google/fonts/raw/main/ofl/kalam/Kalam-Regular.ttf" -o www/fonts/semi-cursive.ttf
 
       - name: Tambah & sinkronisasi Android
         run: |
